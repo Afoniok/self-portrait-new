@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[ SELF ] — A Living Portrait</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Syne+Mono&display=swap');
+  :root {
+    --bg:#07070f;--fg:#e8e4d9;--acc:#c8f55a;--acc2:#ff8fab;--acc3:#a8d8f0;--dim:rgba(232,228,217,0.13);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:var(--bg);color:var(--fg);font-family:'Syne',sans-serif;overflow:hidden;cursor:none}
+  canvas{position:fixed;inset:0;z-index:0}
+  #ui{position:fixed;inset:0;z-index:10;pointer-events:none}
+  #cursor{position:fixed;width:10px;height:10px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%);pointer-events:none;z-index:9999;mix-blend-mode:difference;transition:background .2s}
+  #cursor.attract{background:var(--acc2)}
+  #cursor-ring{position:fixed;width:36px;height:36px;border-radius:50%;border:1px solid rgba(200,245,90,.35);transform:translate(-50%,-50%);pointer-events:none;z-index:9998;transition:width .25s,height .25s,border-color .25s}
+  #cursor-ring.attract{border-color:rgba(255,143,171,.5);width:52px;height:52px}
+  #name-block{position:fixed;top:30px;left:34px;pointer-events:none}
+  .label{font-family:'Syne Mono',monospace;font-size:10px;letter-spacing:.22em;color:rgba(232,228,217,.32);text-transform:uppercase;margin-bottom:5px}
+  #name-block h1{font-size:clamp(22px,3.2vw,44px);font-weight:800;line-height:1;letter-spacing:-.02em}
+  #name-block h1 span{color:var(--acc2)}
+  #stats-bar{position:fixed;bottom:26px;left:34px;right:34px;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+  .stat{display:flex;flex-direction:column;gap:3px}
+  .stat .val{font-family:'Syne Mono',monospace;font-size:clamp(14px,2vw,22px);color:var(--fg);line-height:1}
+  .stat .key{font-family:'Syne Mono',monospace;font-size:9px;letter-spacing:.2em;color:rgba(232,228,217,.28);text-transform:uppercase}
+  #tags{position:fixed;right:34px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .tag-pill{font-family:'Syne Mono',monospace;font-size:9px;letter-spacing:.15em;text-transform:uppercase;padding:5px 12px;border:1px solid var(--dim);border-radius:40px;color:rgba(232,228,217,.4);text-align:center;opacity:0;animation:fadeIn .8s forwards}
+  .tag-pill:nth-child(1){animation-delay:1.2s}.tag-pill:nth-child(2){animation-delay:1.5s}.tag-pill:nth-child(3){animation-delay:1.8s}.tag-pill:nth-child(4){animation-delay:2.1s}.tag-pill:nth-child(5){animation-delay:2.4s}
+  #hint{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);font-family:'Syne Mono',monospace;font-size:10px;letter-spacing:.2em;color:rgba(232,228,217,.18);text-transform:uppercase;white-space:nowrap;pointer-events:none;animation:pulse 4s ease-in-out infinite}
+  #modes{position:fixed;top:30px;right:34px;display:flex;gap:5px;flex-wrap:wrap;max-width:420px;justify-content:flex-end;pointer-events:all}
+  .mode-btn{font-family:'Syne Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;border:1px solid var(--dim);border-radius:4px;background:transparent;color:rgba(232,228,217,.36);cursor:pointer;transition:all .2s}
+  .mode-btn:hover,.mode-btn.active{border-color:var(--acc2);color:var(--acc2);background:rgba(255,143,171,.06)}
+  #quote{position:fixed;bottom:120px;left:34px;max-width:300px;pointer-events:none}
+  #quote p{font-size:clamp(11px,1.2vw,14px);line-height:1.8;color:rgba(232,228,217,.32);font-style:italic;border-left:2px solid var(--acc2);padding-left:13px;transition:opacity .4s}
+  #scanline{position:fixed;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,143,171,.08),transparent);pointer-events:none;animation:scan 8s linear infinite;z-index:5}
+  #grain{position:fixed;inset:0;pointer-events:none;opacity:.032;z-index:20;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:128px}
+  #shift-hint{position:fixed;bottom:102px;right:34px;font-family:'Syne Mono',monospace;font-size:9px;letter-spacing:.15em;color:rgba(232,228,217,.22);text-transform:uppercase;pointer-events:none}
+  #phi{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:13vw;font-weight:800;color:rgba(200,245,90,.016);pointer-events:none;font-family:'Syne',sans-serif;user-select:none}
+  @keyframes fadeIn{to{opacity:1}}
+  @keyframes pulse{0%,100%{opacity:.18}50%{opacity:.5}}
+  @keyframes scan{0%{top:-1px}100%{top:100%}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="grain"></div>
+<div id="scanline"></div>
+<div id="phi">φ</div>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="ui">
+  <div id="name-block">
+    <div class="label">self · portrait · 2025</div>
+    <h1>Arafat<br><span>Amangeldi</span></h1>
+  </div>
+  <div id="modes">
+    <button class="mode-btn active" data-mode="face">Portrait</button>
+    <button class="mode-btn" data-mode="breathe">Love</button>
+    <button class="mode-btn" data-mode="bloom">Frustration</button>
+    <button class="mode-btn" data-mode="orbit">Jealousy</button>
+    <button class="mode-btn" data-mode="dna">Trust</button>
+    <button class="mode-btn" data-mode="gravity">Sadness</button>
+    <button class="mode-btn" data-mode="wave">Surprise</button>
+    <button class="mode-btn" data-mode="scatter">Calmness</button>
+    <button class="mode-btn" data-mode="vortex">Anxiety</button>
+  </div>
+  <div id="tags">
+    <div class="tag-pill">Creative</div>
+    <div class="tag-pill">Builder</div>
+    <div class="tag-pill">Systems Thinker</div>
+    <div class="tag-pill">Experimental</div>
+    <div class="tag-pill">Achiever</div>
+  </div>
+  <div id="hint">move · click · shift=attract</div>
+  <div id="shift-hint">shift key: attract mode</div>
+  <div id="quote"><p>"One is not born a woman — one becomes one." — de Beauvoir</p></div>
+  <div id="stats-bar">
+    <div class="stat"><div class="val" id="particle-count">—</div><div class="key">particles</div></div>
+    <div class="stat" style="align-items:center"><div class="val" id="fps-count">—</div><div class="key">fps</div></div>
+    <div class="stat" style="align-items:flex-end"><div class="val" id="mode-label">portrait</div><div class="key">mode</div></div>
+  </div>
+</div>
+<script>
+(function(){
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W,H,cx,cy;
+let mx=-9999,my=-9999;
+let attractMode=false;
+const cursorEl=document.getElementById('cursor');
+const cursorRing=document.getElementById('cursor-ring');
+
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  cursorEl.style.left=mx+'px';cursorEl.style.top=my+'px';
+  cursorRing.style.left=mx+'px';cursorRing.style.top=my+'px';
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Shift'){attractMode=true;cursorEl.classList.add('attract');cursorRing.classList.add('attract')}
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='Shift'){attractMode=false;cursorEl.classList.remove('attract');cursorRing.classList.remove('attract')}
+});
+
+let ripples=[];
+document.addEventListener('click',e=>{
+  ripples.push({x:e.clientX,y:e.clientY,r:0,alpha:.65,color:'rgba(255,143,171,'});
+  setTimeout(()=>ripples.push({x:e.clientX,y:e.clientY,r:0,alpha:.3,color:'rgba(200,245,90,'}),120);
+  particles.forEach(p=>{
+    const dx=p.x-e.clientX,dy=p.y-e.clientY;
+    const d=Math.sqrt(dx*dx+dy*dy);
+    if(d<150){
+      const force=(150-d)/150*(attractMode?-9:9);
+      p.vx+=(dx/d)*force;p.vy+=(dy/d)*force;
+    }
+  });
+  cycleQuote();
+});
+
+function resize(){
+  W=canvas.width=window.innerWidth;
+  H=canvas.height=window.innerHeight;
+  cx=W/2;cy=H/2;
+  initPortraitMap();
+}
+window.addEventListener('resize',resize);
+
+const SW=200,SH=280;
+let portraitMap=[];
+
+function buildSVG(){
+  return`<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}" viewBox="0 0 200 280">
+    <path d="M30 250 Q40 210 70 200 Q100 195 130 200 Q160 210 170 250 Z" fill="white"/>
+    <rect x="84" y="178" width="32" height="32" rx="6" fill="white"/>
+    <ellipse cx="100" cy="108" rx="55" ry="72" fill="white"/>
+    <ellipse cx="100" cy="155" rx="38" ry="28" fill="white"/>
+    <ellipse cx="100" cy="48" rx="62" ry="38" fill="white"/>
+    <path d="M44 70 Q18 120 14 180 Q12 230 24 270" stroke="white" stroke-width="28" fill="none" stroke-linecap="round"/>
+    <path d="M38 90 Q10 145 8 210 Q6 250 18 275" stroke="white" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path d="M156 70 Q182 120 186 180 Q188 230 176 270" stroke="white" stroke-width="28" fill="none" stroke-linecap="round"/>
+    <path d="M162 90 Q190 145 192 210 Q194 250 182 275" stroke="white" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <rect x="38" y="30" width="124" height="50" rx="4" fill="white"/>
+    <ellipse cx="38" cy="90" rx="18" ry="32" fill="white"/>
+    <ellipse cx="162" cy="90" rx="18" ry="32" fill="white"/>
+    <path d="M66 90 Q78 82 92 88" stroke="white" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M108 88 Q122 82 134 90" stroke="white" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M62 103 Q72 95 84 103 Q72 112 62 103 Z" fill="#111"/>
+    <circle cx="73" cy="103" r="5.5" fill="#1a1a2e"/>
+    <circle cx="75" cy="101" r="1.8" fill="white"/>
+    <path d="M108 103 Q118 95 130 103 Q118 112 108 103 Z" fill="#111"/>
+    <circle cx="119" cy="103" r="5.5" fill="#1a1a2e"/>
+    <circle cx="121" cy="101" r="1.8" fill="white"/>
+    <path d="M62 102 Q57 97 55 93" stroke="white" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M67 99 Q65 93 66 89" stroke="white" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M130 102 Q135 97 137 93" stroke="white" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M125 99 Q127 93 126 89" stroke="white" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M98 115 Q96 130 92 136 Q100 139 108 136 Q104 130 102 115" fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.4)" stroke-width=".8"/>
+    <path d="M80 155 Q88 150 100 152 Q112 150 120 155 Q112 165 100 167 Q88 165 80 155 Z" fill="rgba(255,255,255,.65)"/>
+    <path d="M80 155 Q88 148 100 150 Q112 148 120 155" stroke="white" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <path d="M50 218 Q75 212 100 214 Q125 212 150 218" stroke="rgba(255,255,255,.5)" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function initPortraitMap(){
+  const blob=new Blob([buildSVG()],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob);
+  const img=new Image();
+  img.onload=()=>{
+    const oc=document.createElement('canvas');
+    oc.width=SW;oc.height=SH;
+    const o2=oc.getContext('2d');
+    o2.drawImage(img,0,0);
+    const d=o2.getImageData(0,0,SW,SH).data;
+    portraitMap=[];
+    for(let y=0;y<SH;y+=3)for(let x=0;x<SW;x+=3){
+      const i=(y*SW+x)*4;
+      if(d[i+3]>60&&d[i]>50) portraitMap.push({nx:x/SW-.5,ny:y/SH-.5,br:(d[i]+d[i+1]+d[i+2])/765});
+    }
+    URL.revokeObjectURL(url);
+    initParticles();
+  };
+  img.src=url;
+}
+
+const COLORS=['#c8f55a','#ff8fab','#a8d8f0','#ffd6e7','#e8e4d9','#ffb3c6','#b5ead7'];
+const QUOTES=[
+  '“Your personality is what makes you that unique spark.” — Deepak Chopra',
+  '"I took a deep breath and listened to the old brag of my heart." — Plath',
+  '"She is free in her wildness." — Robert M. Pirsig',
+  '"The most common despair is not being who you are." — Kierkegaard',
+  '"I am not afraid of storms, for I am learning how to sail my ship." — Alcott',
+  '"You yourself, as much as anybody, deserve your love." — Buddha',
+  '"I am my own muse." — Frida Kahlo',
+];
+const FRAGMENTS=['know thyself','φ','∞','amor fati','cogito','becoming','λ','the self','bloom','exist','she is','I am','truth','void','διψάω'];
+let quoteIdx=0;
+const quoteEl=document.querySelector('#quote p');
+function cycleQuote(){
+  quoteIdx=(quoteIdx+1)%QUOTES.length;
+  quoteEl.style.opacity='0';
+  setTimeout(()=>{quoteEl.textContent=QUOTES[quoteIdx];quoteEl.style.opacity='1';},400);
+}
+
+let floats=[];
+function spawnFloat(){
+  if(floats.length>14)return;
+  floats.push({
+    text:FRAGMENTS[Math.floor(Math.random()*FRAGMENTS.length)],
+    x:cx+(Math.random()-.5)*W*.65,
+    y:cy+(Math.random()-.5)*H*.55,
+    alpha:0,life:0,maxLife:200+Math.random()*140,
+    size:9+Math.random()*9,vx:(Math.random()-.5)*.15,vy:-.12-Math.random()*.18
+  });
+}
+
+let particles=[];
+let mode='face';
+let t=0,frameCount=0,lastFPS=performance.now(),fps=60;
+
+function idleNudge(p){
+  p.vx+=Math.sin(t*1.3+p.i*.7)*.012;
+  p.vy+=Math.cos(t*1.1+p.i*.5)*.012;
+}
+
+class Particle{
+  constructor(i,total){
+    this.i=i;this.total=total;
+    const a=Math.random()*Math.PI*2,r=50+Math.random()*220;
+    this.x=cx+Math.cos(a)*r;this.y=cy+Math.sin(a)*r;
+    this.vx=(Math.random()-.5)*1.4;this.vy=(Math.random()-.5)*1.4;
+    this.angle=Math.random()*Math.PI*2;
+    this.orbitR=70+Math.random()*190;
+    this.orbitSpeed=(.003+Math.random()*.005)*(Math.random()<.5?1:-1);
+    this.waveOffset=Math.random()*Math.PI*2;
+    this.breathePhase=Math.random()*Math.PI*2;
+    this.bloomAngle=(i/total)*Math.PI*2+Math.random()*.35;
+    this.colorIdx=Math.floor(Math.random()*COLORS.length);
+    this.baseSize=.5+Math.random()*1.7;
+    this.size=this.baseSize;
+    this.alpha=.28+Math.random()*.72;
+    this.scatterX=null;this.scatterY=null;
+    this.gravVx=0;this.gravVy=0;
+    this.dnaIdx=i;
+  }
+  faceTarget(){
+    if(!portraitMap.length)return{tx:cx,ty:cy};
+    const pt=portraitMap[this.i%portraitMap.length];
+    const fH=Math.min(W,H)*.72,fW=fH*(SW/SH);
+    return{tx:cx+pt.nx*fW,ty:cy+pt.ny*fH};
+  }
+}
+
+function initParticles(){
+  const count=Math.min(portraitMap.length,2400);
+  particles=[];
+  for(let i=0;i<count;i++)particles.push(new Particle(i,count));
+  document.getElementById('particle-count').textContent=count.toLocaleString();
+  setMode('face');
+  animate();
+  setInterval(spawnFloat,2000);
+}
+
+function setMode(m){
+  mode=m;
+  document.getElementById('mode-label').textContent=m;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
+  if(m==='scatter')particles.forEach(p=>{p.scatterX=40+Math.random()*(W-80);p.scatterY=40+Math.random()*(H-80)});
+  if(m==='gravity')particles.forEach(p=>{p.gravVx=(Math.random()-.5)*3;p.gravVy=-Math.random()*4});
+}
+document.querySelectorAll('.mode-btn').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+
+function drawConstellation(){
+  const maxDist=55;
+  const step=Math.floor(particles.length/300)||1;
+  for(let i=0;i<particles.length;i+=step){
+    const a=particles[i];
+    for(let j=i+step;j<particles.length;j+=step){
+      const b=particles[j];
+      const dx=a.x-b.x,dy=a.y-b.y;
+      const d2=dx*dx+dy*dy;
+      if(d2<maxDist*maxDist){
+        const alpha=.18*(1-Math.sqrt(d2)/maxDist);
+        ctx.strokeStyle=`rgba(200,245,90,${alpha})`;
+        ctx.lineWidth=.4;
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      }
+    }
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  t+=.007;frameCount++;
+  const now=performance.now();
+  if(now-lastFPS>900){
+    fps=Math.round(frameCount/((now-lastFPS)/1000));
+    document.getElementById('fps-count').textContent=fps;
+    frameCount=0;lastFPS=now;
+  }
+
+  ctx.fillStyle='rgba(7,7,15,.17)';
+  ctx.fillRect(0,0,W,H);
+
+  // golden spiral ghost
+  ctx.save();
+  ctx.strokeStyle='rgba(200,245,90,.025)';
+  ctx.lineWidth=.8;
+  ctx.beginPath();
+  let sr=5,sa=0;
+  for(let i=0;i<420;i++){
+    sa+=.08;sr*=Math.pow(1.6180339887,.08/Math.PI);
+    const sx=cx+Math.cos(sa+t*.04)*sr*.6;
+    const sy=cy+Math.sin(sa+t*.04)*sr*.35;
+    i===0?ctx.moveTo(sx,sy):ctx.lineTo(sx,sy);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  if(mode==='face'||mode==='breathe')drawConstellation();
+
+  // floating philosophy text
+  ctx.save();
+  floats=floats.filter(f=>{
+    f.life++;f.x+=f.vx;f.y+=f.vy;
+    const r=f.life/f.maxLife;
+    f.alpha=r<.15?r/.15*.26:r>.8?(1-r)/.2*.26:.26;
+    ctx.globalAlpha=f.alpha;
+    ctx.fillStyle='#c8f55a';
+    ctx.font=`${f.size}px 'Syne Mono',monospace`;
+    ctx.fillText(f.text,f.x,f.y);
+    return f.life<f.maxLife;
+  });
+  ctx.restore();
+
+  // ripples
+  ripples=ripples.filter(r=>{
+    r.r+=5;r.alpha-=.022;
+    ctx.save();
+    ctx.strokeStyle=r.color+r.alpha+')';
+    ctx.lineWidth=.8;
+    ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+    return r.alpha>0;
+  });
+
+  const repelR=attractMode?0:88;
+  const attractR=attractMode?120:0;
+
+  particles.forEach((p,idx)=>{
+    let ttx=cx,tty=cy;
+
+    if(mode==='face'){
+      const f=p.faceTarget();ttx=f.tx;tty=f.ty;
+      idleNudge(p);
+    } else if(mode==='breathe'){
+      const f=p.faceTarget();
+      const b=1+Math.sin(t*.85+p.breathePhase)*.22;
+      ttx=cx+(f.tx-cx)*b;tty=cy+(f.ty-cy)*b;
+      idleNudge(p);
+    } else if(mode==='scatter'){
+      ttx=p.scatterX||cx;tty=p.scatterY||cy;
+    } else if(mode==='orbit'){
+      p.angle+=p.orbitSpeed;
+      const r=p.orbitR+Math.sin(t*1.8+p.waveOffset)*28;
+      ttx=cx+Math.cos(p.angle)*r;tty=cy+Math.sin(p.angle)*r*.48;
+    } else if(mode==='wave'){
+      const col=(idx%75)/75;
+      const row=Math.floor(idx/75)/Math.ceil(particles.length/75);
+      ttx=W*.07+col*W*.86;
+      tty=cy+Math.sin(col*Math.PI*4+t*2.2+row*2)*H*.22*(.4+row*.6);
+    } else if(mode==='bloom'){
+      const ring=Math.floor(idx/(particles.length/10));
+      const baseR=(ring+1)*Math.min(W,H)*.048;
+      const r=baseR+Math.sin(t*1.5+p.bloomAngle*3)*20;
+      ttx=cx+Math.cos(p.bloomAngle+t*.18)*r;
+      tty=cy+Math.sin(p.bloomAngle+t*.18)*r*.78;
+    } else if(mode==='dna'){
+      const progress=((idx/particles.length)+t*.06)%1;
+      const strand=idx%2;
+      const helixH=H*.7;
+      const helixY=cy-helixH*.5+progress*helixH;
+      const helixR=Math.min(W*.14,90);
+      const angle=progress*Math.PI*8+(strand===0?0:Math.PI);
+      ttx=cx+Math.cos(angle)*helixR;
+      tty=helixY;
+    } else if(mode==='gravity'){
+      p.gravVy+=.18;
+      p.x+=p.gravVx;p.y+=p.gravVy;
+      p.gravVx*=.985;
+      const floor=H-30;
+      if(p.y>floor){p.y=floor;p.gravVy*=-.45;p.gravVx+=(Math.random()-.5)*.4;}
+      if(p.x<5||p.x>W-5)p.gravVx*=-.6;
+      ctx.save();
+      const speed=Math.abs(p.gravVy)+Math.abs(p.gravVx);
+      ctx.globalAlpha=p.alpha*(.6+Math.min(speed*.05,.4));
+      ctx.fillStyle=COLORS[p.colorIdx];
+      ctx.beginPath();ctx.arc(p.x,p.y,p.baseSize+Math.min(speed*.1,1.5),0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      return;
+    } else if(mode==='vortex'){
+      const dx=p.x-cx,dy=p.y-cy;
+      const dist=Math.sqrt(dx*dx+dy*dy)||1;
+      const angle=Math.atan2(dy,dx);
+      const targetDist=80+Math.sin(t+p.waveOffset)*Math.min(W,H)*.22;
+      const pull=(targetDist-dist)*.04;
+      p.vx+=Math.cos(angle)*pull-dy/dist*.8;
+      p.vy+=Math.sin(angle)*pull+dx/dist*.8;
+      p.vx*=.92;p.vy*=.92;
+      p.x+=p.vx;p.y+=p.vy;
+      const speed=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+      ctx.save();
+      ctx.globalAlpha=p.alpha*(.5+Math.min(speed*.08,.5));
+      ctx.fillStyle=COLORS[(p.colorIdx+Math.floor(t))%COLORS.length];
+      ctx.beginPath();ctx.arc(p.x,p.y,p.baseSize+Math.min(speed*.2,2),0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // mouse interaction
+    const dx=p.x-mx,dy=p.y-my;
+    const dist=Math.sqrt(dx*dx+dy*dy)||1;
+    if(!attractMode&&dist<repelR){
+      const f=(repelR-dist)/repelR;
+      p.vx+=(dx/dist)*f*4.5;p.vy+=(dy/dist)*f*4.5;
+    }
+    if(attractMode&&dist<attractR){
+      const f=(attractR-dist)/attractR;
+      p.vx-=(dx/dist)*f*3.5;p.vy-=(dy/dist)*f*3.5;
+    }
+
+    p.vx+=(ttx-p.x)*.052;p.vy+=(tty-p.y)*.052;
+    p.vx*=.80;p.vy*=.80;
+    p.x+=p.vx;p.y+=p.vy;
+
+    const speed=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+    p.size=p.baseSize+Math.min(speed*.27,2.2);
+
+    const ft=p.faceTarget();
+    const isHair=ft.ty<cy-H*.06;
+    const col=isHair&&(mode==='face'||mode==='breathe')?'#ff8fab':COLORS[p.colorIdx];
+
+    ctx.save();
+    ctx.globalAlpha=p.alpha*(.62+Math.min(speed*.07,.38));
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
+    if(speed>2.5){
+      ctx.globalAlpha=.07;
+      ctx.beginPath();ctx.arc(p.x-p.vx*1.8,p.y-p.vy*1.8,p.size*2.8,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+document.addEventListener('touchmove',e=>{e.preventDefault();mx=e.touches[0].clientX;my=e.touches[0].clientY;},{passive:false});
+document.addEventListener('touchstart',e=>{
+  const tc=e.touches[0];
+  ripples.push({x:tc.clientX,y:tc.clientY,r:0,alpha:.65,color:'rgba(255,143,171,'});
+  cycleQuote();
+});
+
+resize();
+})();
+</script>
+</body>
+</html>
